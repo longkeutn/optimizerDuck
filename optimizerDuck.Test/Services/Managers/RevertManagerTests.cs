@@ -563,7 +563,7 @@ public class RevertManagerTests
     }
 
     [Fact]
-    public void BuildStepRegistry_DoesNotThrowOnCorruptedStepOrTypesWithoutDefaultConstructor()
+    public void BuildStepRegistry_RegistersTypedRevertsAndExcludesPersistedShellSteps()
     {
         var buildMethod = typeof(RevertManager).GetMethod(
             "BuildStepRegistry",
@@ -577,7 +577,7 @@ public class RevertManagerTests
         Assert.True(registry.ContainsKey("Registry"));
         Assert.True(registry.ContainsKey("Service"));
         Assert.True(registry.ContainsKey("ScheduledTask"));
-        Assert.True(registry.ContainsKey("Shell"));
+        Assert.DoesNotContain("Shell", registry.Keys);
     }
 }
 

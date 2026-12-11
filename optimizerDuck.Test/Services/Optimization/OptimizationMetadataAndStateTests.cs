@@ -15,7 +15,6 @@ using optimizerDuck.Domain.Optimizations.Categories;
 using optimizerDuck.Domain.Optimizations.Models;
 using optimizerDuck.Domain.Optimizations.Models.Services;
 using optimizerDuck.Domain.Revert;
-using optimizerDuck.Domain.Revert.Steps;
 using optimizerDuck.Domain.UI;
 using optimizerDuck.Services.Configuration;
 using optimizerDuck.Services.History;
@@ -23,6 +22,7 @@ using optimizerDuck.Services.Optimization;
 using optimizerDuck.Services.Revert;
 using optimizerDuck.Services.System;
 using optimizerDuck.Services.System.Primitives;
+using optimizerDuck.Test.Services.Managers;
 using optimizerDuck.Test.TestDoubles;
 using optimizerDuck.UI.Behaviors;
 using optimizerDuck.UI.Dialogs;
@@ -109,7 +109,7 @@ public class OptimizationMetadataAndStateTests : IDisposable
             "Test",
             "Dummy revert step",
             true,
-            new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+            new RetryableTestRevertStep { StepId = "metadata fixture" }
         );
         await revertManager.SaveRevertDataAsync(changes, id, key, cancellationToken);
     }
