@@ -9185,5 +9185,95 @@ namespace optimizerDuck.Resources.Languages {
                 return ResourceManager.GetString("Customize.Snackbar.ApplyFailed.Message", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Quick optimization.
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_Title {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has {1} free of {2}..
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_FreeSpace {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.FreeSpace", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to System drive space is unavailable..
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_StorageUnavailable {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.StorageUnavailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Review startup apps.
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_Startup {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.Startup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to For Vietnam, choose Vietnamese, the Vietnam regional format, a Vietnamese keyboard, and (UTC+07:00) Bangkok, Hanoi, Jakarta..
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_VietnamSetup {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.VietnamSetup", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Language and region.
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_LanguageAndRegion {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.LanguageAndRegion", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Date and time.
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_DateAndTime {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.DateAndTime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Older revert files remain in %LocalAppData%\optimizerDuck\Revert for manual review. Automatic revert uses new protected backups..
+        /// </summary>
+        internal static string Dashboard_QuickOptimize_LegacyBackups {
+            get {
+                return ResourceManager.GetString("Dashboard.QuickOptimize.LegacyBackups", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Open Windows Storage.
+        /// </summary>
+        internal static string DiskCleanup_WindowsStorage {
+            get {
+                return ResourceManager.GetString("DiskCleanup.WindowsStorage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Review space estimates here. Open Windows Storage to choose which files to remove..
+        /// </summary>
+        internal static string DiskCleanup_WindowsStorage_Description {
+            get {
+                return ResourceManager.GetString("DiskCleanup.WindowsStorage.Description", resourceCulture);
+            }
+        }
     }
 }

@@ -3111,4 +3111,34 @@
   <data name="Optimizer.UserExperience.DisableStoreOpenWith.TradeOff" xml:space="preserve">
     <value>関連付けられていないファイルを開く際、Windows が Microsoft Store でアプリを検索するよう提案しなくなります。</value>
   </data>
+  <data name="Dashboard.QuickOptimize.Title" xml:space="preserve">
+    <value>Quick optimization</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.FreeSpace" xml:space="preserve">
+    <value>{0} has {1} free of {2}.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.StorageUnavailable" xml:space="preserve">
+    <value>System drive space is unavailable.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.Startup" xml:space="preserve">
+    <value>Review startup apps</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.VietnamSetup" xml:space="preserve">
+    <value>For Vietnam, choose Vietnamese, the Vietnam regional format, a Vietnamese keyboard, and (UTC+07:00) Bangkok, Hanoi, Jakarta.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.LanguageAndRegion" xml:space="preserve">
+    <value>Language and region</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.DateAndTime" xml:space="preserve">
+    <value>Date and time</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.LegacyBackups" xml:space="preserve">
+    <value>Older revert files remain in %LocalAppData%\optimizerDuck\Revert for manual review. Automatic revert uses new protected backups.</value>
+  </data>
+  <data name="DiskCleanup.WindowsStorage" xml:space="preserve">
+    <value>Open Windows Storage</value>
+  </data>
+  <data name="DiskCleanup.WindowsStorage.Description" xml:space="preserve">
+    <value>Review space estimates here. Open Windows Storage to choose which files to remove.</value>
+  </data>
 </root>

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace optimizerDuck.Common.Helpers;
 
@@ -268,14 +270,88 @@ public static class Shared
     /// <summary>The directory that holds bundled assets.</summary>
     public static string AssetsDirectory => Path.Combine(ResourcesDirectory, "Assets");
 
-    /// <summary>The directory that holds one revert file per applied item.</summary>
-    public static string RevertDirectory => Path.Combine(RootDirectory, "Revert");
+    private static readonly Lazy<string> PrivilegedStateRoot = new(CreatePrivilegedStateRoot);
+
+    /// <summary>The legacy backup location, kept for manual review only.</summary>
+    public static string LegacyRevertDirectory => Path.Combine(RootDirectory, "Revert");
+
+    /// <summary>The protected directory that holds one revert file per applied item.</summary>
+    public static string RevertDirectory => Path.Combine(PrivilegedStateRoot.Value, "Revert");
 
     /// <summary>
     ///     Where what an apply did is recorded, one file per item. Separate from the revert data,
     ///     so a report outlives the revert file it describes.
     /// </summary>
-    public static string HistoryDirectory => Path.Combine(RootDirectory, "History");
+    public static string HistoryDirectory => Path.Combine(PrivilegedStateRoot.Value, "History");
+
+    private static string CreatePrivilegedStateRoot()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new InvalidOperationException("Missing Windows user SID.");
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        if (string.IsNullOrEmpty(programFiles))
+            throw new InvalidOperationException("Program Files is unavailable.");
+
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        // Owner Rights suppresses implicit WRITE_DAC on files created by a split-token admin.
+        var ownerRights = new SecurityIdentifier("S-1-3-4");
+        const FileSystemRights ownerAccess = FileSystemRights.ReadPermissions | FileSystemRights.Synchronize;
+        const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        var expected = new Dictionary<SecurityIdentifier, FileSystemRights>
+        {
+            [administrators] = FileSystemRights.FullControl,
+            [system] = FileSystemRights.FullControl,
+            [ownerRights] = ownerAccess,
+        };
+        var security = new DirectorySecurity();
+        security.SetOwner(administrators);
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var (principal, rights) in expected)
+            security.AddAccessRule(
+                new FileSystemAccessRule(
+                    principal,
+                    rights,
+                    inherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow
+                )
+            );
+
+        // Create directly under the protected OS directory. The SID keeps backups from
+        // different technician accounts separate.
+        var directory = security.CreateDirectory(
+            Path.Combine(programFiles, $"optimizerDuck-State-{user.Value}")
+        );
+        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("The protected state directory is redirected.");
+
+        var current = directory.GetAccessControl(
+            AccessControlSections.Access | AccessControlSections.Owner
+        );
+        var owner = current.GetOwner(typeof(SecurityIdentifier));
+        var rules = current
+            .GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .ToArray();
+        if (
+            (!administrators.Equals(owner) && !system.Equals(owner))
+            || !current.AreAccessRulesProtected
+            || rules.Length != expected.Count
+            || expected.Any(entry =>
+                !rules.Any(rule =>
+                    entry.Key.Equals(rule.IdentityReference)
+                    && rule.AccessControlType == AccessControlType.Allow
+                    && rule.FileSystemRights == entry.Value
+                    && rule.InheritanceFlags == inherit
+                    && rule.PropagationFlags == PropagationFlags.None
+                )
+            )
+        )
+            throw new UnauthorizedAccessException("The state directory permissions could not be verified.");
+
+        return directory.FullName;
+    }
 
     /// <summary>
     ///     Gets a value that indicates whether the OS is Windows 10 version 1803 (build 17134) or later.

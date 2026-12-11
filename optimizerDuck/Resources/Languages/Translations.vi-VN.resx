@@ -3111,4 +3111,34 @@ Cập nhật ngay để trải nghiệm các tính năng mới, cải tiến và
   <data name="Optimizer.UserExperience.DisableStoreOpenWith.TradeOff" xml:space="preserve">
     <value>Windows sẽ không còn đề xuất tìm kiếm ứng dụng trên Microsoft Store cho tệp chưa có chương trình mở.</value>
   </data>
+  <data name="Dashboard.QuickOptimize.Title" xml:space="preserve">
+    <value>Tối ưu nhanh</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.FreeSpace" xml:space="preserve">
+    <value>Ổ {0} còn trống {1} trên {2}.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.StorageUnavailable" xml:space="preserve">
+    <value>Chưa đọc được dung lượng trống của ổ hệ thống.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.Startup" xml:space="preserve">
+    <value>Xem ứng dụng khởi động</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.VietnamSetup" xml:space="preserve">
+    <value>Chọn tiếng Việt, định dạng khu vực Việt Nam, bàn phím tiếng Việt và múi giờ (UTC+07:00) Bangkok, Hà Nội, Jakarta.</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.LanguageAndRegion" xml:space="preserve">
+    <value>Ngôn ngữ và khu vực</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.DateAndTime" xml:space="preserve">
+    <value>Ngày và giờ</value>
+  </data>
+  <data name="Dashboard.QuickOptimize.LegacyBackups" xml:space="preserve">
+    <value>Bản sao hoàn tác cũ vẫn ở %LocalAppData%\optimizerDuck\Revert để đối chiếu thủ công. Hoàn tác tự động dùng các bản sao mới được bảo vệ.</value>
+  </data>
+  <data name="DiskCleanup.WindowsStorage" xml:space="preserve">
+    <value>Mở bộ nhớ Windows</value>
+  </data>
+  <data name="DiskCleanup.WindowsStorage.Description" xml:space="preserve">
+    <value>Xem dung lượng ước tính tại đây. Mở mục Bộ nhớ của Windows để chọn tệp cần dọn.</value>
+  </data>
 </root>

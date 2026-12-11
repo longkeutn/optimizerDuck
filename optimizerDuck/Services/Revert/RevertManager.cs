@@ -10,6 +10,7 @@ using optimizerDuck.Domain.Exceptions;
 using optimizerDuck.Domain.Execution;
 using optimizerDuck.Domain.Optimizations.Models;
 using optimizerDuck.Domain.Revert;
+using optimizerDuck.Domain.Revert.Steps;
 using optimizerDuck.Domain.Serialization;
 using optimizerDuck.Domain.UI;
 using optimizerDuck.Resources.Languages;
@@ -457,6 +458,25 @@ public class RevertManager(
         return await LoadAsync(GetFilePath(id)).ConfigureAwait(false);
     }
 
+    public static bool HasLegacyBackups()
+    {
+        try
+        {
+            var directory = new DirectoryInfo(Shared.LegacyRevertDirectory);
+            return directory.Exists
+                && (directory.Attributes & FileAttributes.ReparsePoint) == 0
+                && directory.EnumerateFiles("*.json*").Any();
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static void ClearAllRevertData(ILogger logger)
     {
         if (Directory.Exists(Shared.RevertDirectory))
@@ -584,13 +604,17 @@ public class RevertManager(
                     if (data == null)
                         return null;
 
-                    if (data.SchemaVersion != SchemaVersion)
+                    if (
+                        data.SchemaVersion != SchemaVersion
+                        || !Guid.TryParse(Path.GetFileNameWithoutExtension(resolvedPath), out var id)
+                        || data.OptimizationId != id
+                    )
                     {
                         LogCorruptRevertFile(
                             logger,
                             path,
                             new InvalidOperationException(
-                                $"Unsupported schema version {data.SchemaVersion} (expected {SchemaVersion})"
+                                "Revert data schema or optimization ID does not match the file."
                             )
                         );
                         return null;
@@ -823,7 +847,13 @@ public class RevertManager(
         var dict = new Dictionary<string, Func<JsonObject, IRevertStep>>();
         foreach (var type in ReflectionHelper.FindImplementationsInLoadedAssemblies<IRevertStep>())
         {
-            if (type.IsAbstract || type.IsInterface || type == typeof(CorruptedStep))
+            // A persisted shell string is never an authorized compensation action.
+            if (
+                type.IsAbstract
+                || type.IsInterface
+                || type == typeof(CorruptedStep)
+                || type == typeof(ShellRevertStep)
+            )
                 continue;
 
             if (type.GetConstructor(Type.EmptyTypes) == null)

@@ -6,9 +6,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using optimizerDuck.Common.Helpers;
+using optimizerDuck.Domain.Optimizations.Models.Cleanup;
 using optimizerDuck.Resources.Languages;
 using optimizerDuck.Services.Configuration;
+using optimizerDuck.Services.Revert;
 using optimizerDuck.Services.System;
+using optimizerDuck.UI.Pages;
 using Wpf.Ui;
 using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
@@ -19,6 +22,7 @@ public partial class DashboardViewModel : ViewModel
 {
     private readonly IContentDialogService _contentDialogService;
     private readonly ILogger<DashboardViewModel> _logger;
+    private readonly INavigationService _navigationService;
     private readonly ISnackbarService _snackbarService;
     private readonly SystemInfoService _systemInfoService;
     private readonly UpdaterService _updaterService;
@@ -40,6 +44,7 @@ public partial class DashboardViewModel : ViewModel
     private string? _latestVersion;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuickStorageSummary))]
     private StorageInfo _runtimeStorage = StorageInfo.Unknown;
 
     [ObservableProperty]
@@ -72,7 +77,8 @@ public partial class DashboardViewModel : ViewModel
         ISnackbarService snackbarService,
         ILogger<DashboardViewModel> logger,
         UpdaterService updaterService,
-        IContentDialogService contentDialogService
+        IContentDialogService contentDialogService,
+        INavigationService navigationService
     )
     {
         _systemInfoService = systemInfoService;
@@ -80,12 +86,25 @@ public partial class DashboardViewModel : ViewModel
         _logger = logger;
         _updaterService = updaterService;
         _contentDialogService = contentDialogService;
+        _navigationService = navigationService;
 
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _updateTimer.Tick += OnUpdateTick;
 
         CurrentApplicationTheme = ApplicationThemeManager.GetAppTheme();
     }
+
+    public bool HasLegacyBackups { get; } = RevertManager.HasLegacyBackups();
+
+    public string QuickStorageSummary =>
+        RuntimeStorage.Volumes.FirstOrDefault(volume => volume.IsSystemDrive) is { TotalBytes: > 0 } disk
+            ? Loc.Instance[
+                "Dashboard.QuickOptimize.FreeSpace",
+                disk.DriveLetter,
+                CleanupItem.FormatBytes(disk.FreeBytes),
+                CleanupItem.FormatBytes(disk.TotalBytes)
+            ]
+            : Loc.Instance["Dashboard.QuickOptimize.StorageUnavailable"];
 
     public bool IsUpdateInfoOpen
     {
@@ -164,6 +183,7 @@ public partial class DashboardViewModel : ViewModel
     protected override void OnLanguageChanged(CultureInfo newCulture)
     {
         ApplyDisplayTexts(SystemInfo);
+        OnPropertyChanged(nameof(QuickStorageSummary));
     }
 
     #region Property Changed
@@ -220,6 +240,22 @@ public partial class DashboardViewModel : ViewModel
         {
             switch (action)
             {
+                case "Storage":
+                    WindowsSettings.Open(WindowsSettings.Storage);
+                    break;
+
+                case "StartupApps":
+                    _navigationService.Navigate(typeof(StartupManagerPage));
+                    break;
+
+                case "LanguageAndRegion":
+                    WindowsSettings.Open(WindowsSettings.LanguageAndRegion);
+                    break;
+
+                case "DateAndTime":
+                    WindowsSettings.Open(WindowsSettings.DateAndTime);
+                    break;
+
                 case "Discord":
                     Process.Start(
                         new ProcessStartInfo
@@ -290,6 +326,7 @@ public partial class DashboardViewModel : ViewModel
                     );
                     break;
             }
+            _logger.LogInformation("Opened dashboard action {Action}", action);
         }
         catch (Exception ex)
         {

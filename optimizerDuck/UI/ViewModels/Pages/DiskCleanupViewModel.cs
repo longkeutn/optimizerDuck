@@ -3,11 +3,9 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
-using optimizerDuck.Resources.Languages;
+using optimizerDuck.Common.Helpers;
 using optimizerDuck.Services.Configuration;
 using optimizerDuck.Services.UI;
-using optimizerDuck.UI.Dialogs;
-using optimizerDuck.UI.ViewModels.Dialogs;
 using Wpf.Ui;
 using Wpf.Ui.Controls;
 using CleanupItem = optimizerDuck.Domain.Optimizations.Models.Cleanup.CleanupItem;
@@ -17,7 +15,6 @@ namespace optimizerDuck.UI.ViewModels.Pages;
 public partial class DiskCleanupViewModel(
     DiskCleanupService diskCleanupService,
     ISnackbarService snackbarService,
-    IContentDialogService contentDialogService,
     ILogger<DiskCleanupViewModel> logger
 ) : ViewModel
 {
@@ -25,15 +22,10 @@ public partial class DiskCleanupViewModel(
     private ObservableCollection<CleanupItem> _cleanupItems = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanClean))]
-    private bool _isCleaning;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasData))]
     private bool _isLoading;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanClean))]
     private bool _isScanning;
 
     private List<CleanupItem> _originalOrder = [];
@@ -43,27 +35,14 @@ public partial class DiskCleanupViewModel(
 
     public bool HasData => CleanupItems.Count > 0 && !IsLoading;
     public bool IsAllScanned => CleanupItems.Count > 0 && CleanupItems.All(i => i.IsScanned);
-    public int SelectedCount => CleanupItems.Count(i => i.IsSelected);
-    public long TotalSelectedSizeBytes =>
-        CleanupItems.Where(i => i.IsSelected).Sum(i => i.SizeBytes);
-    public string TotalSelectedSizeFormatted => CleanupItem.FormatBytes(TotalSelectedSizeBytes);
-    public long TotalSelectedFileCount =>
-        CleanupItems.Where(i => i.IsSelected).Sum(i => i.FileCount);
-    public long TotalSizeBytes => CleanupItems.Sum(i => i.SizeBytes);
-    public string TotalSizeFormatted => CleanupItem.FormatBytes(TotalSizeBytes);
-    public long TotalFileCount => CleanupItems.Sum(i => i.FileCount);
-    public bool CanClean =>
-        SelectedCount > 0 && TotalSelectedSizeBytes > 0 && !IsCleaning && !IsScanning;
-    public bool IsAllSelected =>
-        CleanupItems.Count > 0
-        && CleanupItems.All(i => !i.IsScanned || i.SizeBytes == 0 || i.IsSelected);
+    public string TotalSizeFormatted => CleanupItem.FormatBytes(CleanupItems.Sum(i => i.SizeBytes));
 
     partial void OnSelectedSortByIndexChanged(int value)
     {
         ApplySort();
     }
 
-    protected override async Task InitializeOnceAsync()
+    protected override Task InitializeOnceAsync()
     {
         IsLoading = true;
         try
@@ -71,18 +50,6 @@ public partial class DiskCleanupViewModel(
             var items = DiskCleanupService.GetCleanupItems();
             CleanupItems = new ObservableCollection<CleanupItem>(items.ToArray());
             _originalOrder = [.. items];
-
-            foreach (var item in CleanupItems)
-                item.PropertyChanged += (_, e) =>
-                {
-                    if (
-                        e.PropertyName
-                        is nameof(CleanupItem.IsSelected)
-                            or nameof(CleanupItem.SizeBytes)
-                            or nameof(CleanupItem.FileCount)
-                    )
-                        UpdateProperties();
-                };
         }
         catch (Exception ex)
         {
@@ -93,6 +60,7 @@ public partial class DiskCleanupViewModel(
             IsLoading = false;
             UpdateProperties();
         }
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -101,15 +69,9 @@ public partial class DiskCleanupViewModel(
         await base.OnNavigatedToAsync();
 
         if (!IsAllScanned && !IsScanning)
-        {
-            _ = ScanAsync();
-        }
+            await ScanAsync();
 
         ApplySort();
-
-        foreach (var item in CleanupItems)
-            if (item.SizeBytes == 0)
-                item.IsSelected = false;
 
         UpdateProperties();
     }
@@ -117,7 +79,7 @@ public partial class DiskCleanupViewModel(
     [RelayCommand]
     private async Task ScanAsync()
     {
-        if (IsScanning || IsCleaning)
+        if (IsScanning)
             return;
 
         IsScanning = true;
@@ -133,184 +95,32 @@ public partial class DiskCleanupViewModel(
         {
             IsScanning = false;
             UpdateProperties();
-        }
-    }
-
-    [RelayCommand]
-    private async Task CleanItemAsync(CleanupItem? item)
-    {
-        if (item is null || item.SizeBytes <= 0 || IsCleaning || IsScanning)
-            return;
-
-        IsCleaning = true;
-        try
-        {
-            var sw = Stopwatch.StartNew();
-
-            var freedBytes = await diskCleanupService.CleanAsync(item);
-            sw.Stop();
-
-            snackbarService.Show(
-                Loc.Instance["DiskCleanup.Complete.Title"],
-                Loc.Instance[
-                    "DiskCleanup.Complete.Message",
-                    CleanupItem.FormatBytes(freedBytes),
-                    $"{sw.Elapsed.TotalSeconds:0.0}s"
-                ],
-                ControlAppearance.Success,
-                new SymbolIcon { Symbol = SymbolRegular.CheckmarkCircle24, Filled = true },
-                TimeSpan.FromSeconds(5)
-            );
-
-            item.IsSelected = false;
-
-            logger.LogInformation(
-                "Disk cleanup completed, freed {Size} in {Duration}",
-                CleanupItem.FormatBytes(freedBytes),
-                sw.Elapsed
-            );
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to clean item {ItemId}", item.Id);
-            snackbarService.Show(
-                Loc.Instance["DiskCleanup.Error.Title"],
-                Loc.Instance["DiskCleanup.Error.Message"],
-                ControlAppearance.Danger,
-                new SymbolIcon { Symbol = SymbolRegular.ErrorCircle24, Filled = true },
-                TimeSpan.FromSeconds(5)
-            );
-        }
-        finally
-        {
-            IsCleaning = false;
-            await RescanItemsAsync();
-        }
-    }
-
-    [RelayCommand]
-    private async Task CleanSelectedAsync()
-    {
-        if (!CanClean)
-            return;
-
-        var selectedItems = CleanupItems.Where(i => i.IsSelected && i.SizeBytes > 0).ToList();
-        if (selectedItems.Count == 0)
-            return;
-
-        var summaryText = Loc.Instance[
-            "DiskCleanup.Dialog.Confirmation.Summary",
-            TotalSelectedSizeFormatted,
-            SelectedCount,
-            TotalSelectedFileCount
-        ];
-
-        var dialogViewModel = new DiskCleanupConfirmationDialogViewModel(
-            selectedItems,
-            summaryText
-        );
-        var dialog = new ContentDialog
-        {
-            Title = Loc.Instance["DiskCleanup.Dialog.Confirmation.Title", SelectedCount],
-            Content = new DiskCleanupConfirmationDialog { DataContext = dialogViewModel },
-            PrimaryButtonText = Loc.Instance[
-                "DiskCleanup.Button.CleanSelected",
-                TotalSelectedSizeFormatted
-            ],
-            CloseButtonText = Loc.Instance["Common.Cancel"],
-        };
-
-        var result = await contentDialogService.ShowAsync(dialog, CancellationToken.None);
-        if (result != ContentDialogResult.Primary)
-            return;
-
-        IsCleaning = true;
-        try
-        {
-            var sw = Stopwatch.StartNew();
-            var freedBytes = await diskCleanupService.CleanSelectedAsync(CleanupItems);
-            sw.Stop();
-
-            foreach (var item in CleanupItems)
-                item.IsSelected = false;
-
-            snackbarService.Show(
-                Loc.Instance["DiskCleanup.Complete.Title"],
-                Loc.Instance[
-                    "DiskCleanup.Complete.Message",
-                    CleanupItem.FormatBytes(freedBytes),
-                    $"{sw.Elapsed.TotalSeconds:0.0}s"
-                ],
-                ControlAppearance.Success,
-                new SymbolIcon { Symbol = SymbolRegular.CheckmarkCircle24, Filled = true },
-                TimeSpan.FromSeconds(5)
-            );
-
-            logger.LogInformation(
-                "Disk cleanup completed, freed {Size} in {Duration}",
-                CleanupItem.FormatBytes(freedBytes),
-                sw.Elapsed
-            );
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to clean selected items");
-            snackbarService.Show(
-                Loc.Instance["DiskCleanup.Error.Title"],
-                Loc.Instance["DiskCleanup.Error.Message"],
-                ControlAppearance.Danger,
-                new SymbolIcon { Symbol = SymbolRegular.ErrorCircle24, Filled = true },
-                TimeSpan.FromSeconds(5)
-            );
-        }
-        finally
-        {
-            IsCleaning = false;
-            await RescanItemsAsync();
+            ApplySort();
         }
     }
 
     [RelayCommand]
     private async Task RefreshItemAsync(CleanupItem? item)
     {
-        if (item is null || IsCleaning || IsScanning)
+        if (item is null || IsScanning || item.IsScanning)
             return;
 
         await diskCleanupService.ScanAsync(item);
-
-        if (item.SizeBytes == 0)
-            item.IsSelected = false;
-
         UpdateProperties();
         ApplySort();
     }
 
     [RelayCommand]
-    private void ToggleSelectAll()
+    private void OpenStorageSettings()
     {
-        if (IsAllSelected)
-            DeselectAll();
-        else
-            SelectAll();
-    }
-
-    [RelayCommand]
-    private void SelectAll()
-    {
-        foreach (var item in CleanupItems)
-            if (item.IsScanned && item.SizeBytes > 0)
-                item.IsSelected = true;
-
-        UpdateProperties();
-    }
-
-    [RelayCommand]
-    private void DeselectAll()
-    {
-        foreach (var item in CleanupItems)
-            item.IsSelected = false;
-
-        UpdateProperties();
+        try
+        {
+            WindowsSettings.Open(WindowsSettings.Storage);
+        }
+        catch (Exception ex)
+        {
+            ShowOpenError(ex, WindowsSettings.Storage);
+        }
     }
 
     [RelayCommand]
@@ -326,34 +136,20 @@ public partial class DiskCleanupViewModel(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to open folder: {Path}", item.Path);
-            snackbarService.Show(
-                Loc.Instance["Snackbar.OpenFailed.Title"],
-                Loc.Instance["Snackbar.OpenFailed.Message"],
-                ControlAppearance.Danger,
-                new SymbolIcon { Symbol = SymbolRegular.ErrorCircle24, Filled = true },
-                TimeSpan.FromSeconds(3)
-            );
+            ShowOpenError(ex, item.Path);
         }
     }
 
-    private async Task RescanItemsAsync()
+    private void ShowOpenError(Exception ex, string target)
     {
-        IsScanning = true;
-        try
-        {
-            await diskCleanupService.ScanAllAsync(CleanupItems);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to refresh cleanup items");
-        }
-        finally
-        {
-            IsScanning = false;
-            UpdateProperties();
-            ApplySort();
-        }
+        logger.LogError(ex, "Failed to open {Target}", target);
+        snackbarService.Show(
+            Loc.Instance["Snackbar.OpenFailed.Title"],
+            Loc.Instance["Snackbar.OpenFailed.Message"],
+            ControlAppearance.Danger,
+            new SymbolIcon { Symbol = SymbolRegular.ErrorCircle24, Filled = true },
+            TimeSpan.FromSeconds(3)
+        );
     }
 
     private void ApplySort()
@@ -378,14 +174,6 @@ public partial class DiskCleanupViewModel(
     {
         OnPropertyChanged(nameof(HasData));
         OnPropertyChanged(nameof(IsAllScanned));
-        OnPropertyChanged(nameof(SelectedCount));
-        OnPropertyChanged(nameof(TotalSelectedSizeBytes));
-        OnPropertyChanged(nameof(TotalSelectedSizeFormatted));
-        OnPropertyChanged(nameof(TotalSelectedFileCount));
-        OnPropertyChanged(nameof(TotalSizeBytes));
         OnPropertyChanged(nameof(TotalSizeFormatted));
-        OnPropertyChanged(nameof(TotalFileCount));
-        OnPropertyChanged(nameof(CanClean));
-        OnPropertyChanged(nameof(IsAllSelected));
     }
 }

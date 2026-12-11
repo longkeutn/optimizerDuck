@@ -13,21 +13,12 @@ public partial class CleanupItem : LocalizedObject
     private long _fileCount;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActions))]
-    private bool _isCleaning;
-
-    [ObservableProperty]
     private bool _isScanned;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActions))]
     private bool _isScanning;
 
     [ObservableProperty]
-    private bool _isSelected = true;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowActions))]
     private long _sizeBytes;
 
     public required string Id { get; init; }
@@ -54,13 +45,11 @@ public partial class CleanupItem : LocalizedObject
     public required SymbolRegular Icon { get; init; }
 
     /// <summary>
-    ///     Whether this item uses a PowerShell command instead of a file path.
+    ///     Whether this item is queried through a Windows API instead of a file path.
     /// </summary>
     public bool IsCommand { get; init; }
 
     public bool CanOpenFolder => !IsCommand && System.IO.Directory.Exists(Path);
-
-    public bool ShowActions => SizeBytes > 0 && !IsScanning && !IsCleaning;
 
     public string FormattedSize => FormatBytes(SizeBytes);
 
