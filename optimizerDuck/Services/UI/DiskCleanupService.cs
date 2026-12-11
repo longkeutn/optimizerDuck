@@ -1,7 +1,5 @@
 using System.IO;
 using Microsoft.Extensions.Logging;
-using optimizerDuck.Resources.Languages;
-using optimizerDuck.Services.Configuration;
 using optimizerDuck.Services.System.Primitives;
 using Wpf.Ui.Controls;
 using CleanupItem = optimizerDuck.Domain.Optimizations.Models.Cleanup.CleanupItem;
@@ -158,82 +156,15 @@ public class DiskCleanupService(ILogger<DiskCleanupService> logger)
             .ConfigureAwait(false);
     }
 
-    /// <summary>
-    ///     Cleans a single cleanup item.
-    /// </summary>
-    /// <param name="item">The item to clean.</param>
-    /// <returns>The number of bytes freed.</returns>
-    public async Task<long> CleanAsync(CleanupItem item)
-    {
-        item.IsCleaning = true;
-        long freedBytes = 0;
-
-        try
-        {
-            if (item.Id == RecycleBinItemId)
-            {
-                var sizeBefore = item.SizeBytes;
-                var (succeeded, errorCode) = RecycleBinService.Empty();
-                if (succeeded)
-                {
-                    freedBytes = sizeBefore;
-                    logger.LogInformation(
-                        "Emptied {ItemId} via shell, freed ~{Size}",
-                        item.Id,
-                        CleanupItem.FormatBytes(freedBytes)
-                    );
-                }
-                else
-                {
-                    // Never report freed space for an empty that failed; the HRESULT is the only
-                    // thing that distinguishes "emptied" from "did nothing".
-                    logger.LogError(
-                        "Emptying {ItemId} failed with HRESULT 0x{Code:X8}",
-                        item.Id,
-                        errorCode
-                    );
-                }
-            }
-            else
-            {
-                freedBytes = await Task.Run(() => DeleteFilesInDirectory(item.Path, item.Id));
-                item.SizeBytes = Math.Max(0, item.SizeBytes - freedBytes);
-                logger.LogInformation(
-                    "Cleaned {ItemId}, freed {Size}",
-                    item.Id,
-                    CleanupItem.FormatBytes(freedBytes)
-                );
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to clean {ItemId}", item.Id);
-        }
-        finally
-        {
-            item.IsCleaning = false;
-        }
-
-        return freedBytes;
-    }
-
-    /// <summary>
-    ///     Cleans all selected items.
-    /// </summary>
-    /// <param name="items">The items to clean.</param>
-    /// <returns>The total number of bytes freed.</returns>
-    public async Task<long> CleanSelectedAsync(IEnumerable<CleanupItem> items)
-    {
-        long totalFreed = 0;
-        foreach (var item in items.Where(i => i is { IsSelected: true, SizeBytes: > 0 }))
-            totalFreed += await CleanAsync(item);
-        return totalFreed;
-    }
-
     private (long Size, long Count) CalculateDirectoryMetrics(string path, string itemId)
     {
-        if (!Directory.Exists(path))
+        var directory = new DirectoryInfo(path);
+        if (!directory.Exists)
             return (0, 0);
+
+        for (DirectoryInfo? current = directory; current is not null; current = current.Parent)
+            if ((current.Attributes & FileAttributes.ReparsePoint) != 0)
+                return (0, 0);
 
         long size = 0;
         long count = 0;
@@ -247,9 +178,9 @@ public class DiskCleanupService(ILogger<DiskCleanupService> logger)
                 IgnoreInaccessible = true,
                 RecurseSubdirectories = isRecursive,
                 ReturnSpecialDirectories = false,
+                AttributesToSkip =
+                    FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
             };
-
-            var dirInfo = new DirectoryInfo(path);
 
             // Pre-check: only filter .net path if the .net temp directory is a descendant of the
             // scan root
@@ -260,7 +191,7 @@ public class DiskCleanupService(ILogger<DiskCleanupService> logger)
                     StringComparison.OrdinalIgnoreCase
                 );
 
-            foreach (var fileInfo in dirInfo.EnumerateFiles(searchPattern, options))
+            foreach (var fileInfo in directory.EnumerateFiles(searchPattern, options))
                 try
                 {
                     if (needsDotNetFilter)
@@ -295,89 +226,5 @@ public class DiskCleanupService(ILogger<DiskCleanupService> logger)
         }
 
         return (size, count);
-    }
-
-    private long DeleteFilesInDirectory(string path, string itemId)
-    {
-        if (!Directory.Exists(path))
-            return 0;
-
-        long freed = 0;
-        var searchPattern = itemId == "Thumbnails" ? "thumbcache_*" : "*";
-        var isRecursive = itemId != "Thumbnails";
-        var options = new EnumerationOptions
-        {
-            IgnoreInaccessible = true,
-            RecurseSubdirectories = isRecursive,
-            ReturnSpecialDirectories = false,
-        };
-
-        var dirInfo = new DirectoryInfo(path);
-
-        // Pre-check: only filter .net path if the .net temp directory is a descendant of the
-        // scan root
-        var needsDotNetFilter =
-            isRecursive
-            && DotNetTempPath.StartsWith(
-                path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase
-            );
-
-        foreach (var fileInfo in dirInfo.EnumerateFiles(searchPattern, options))
-            try
-            {
-                if (needsDotNetFilter)
-                {
-                    var fullDirPath = fileInfo.DirectoryName ?? string.Empty;
-                    fullDirPath =
-                        fullDirPath.TrimEnd(Path.DirectorySeparatorChar)
-                        + Path.DirectorySeparatorChar;
-
-                    if (fullDirPath.StartsWith(DotNetTempPath, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                }
-
-                var length = fileInfo.Length;
-                fileInfo.Delete();
-                freed += length;
-            }
-            catch
-            {
-                // skip locked/inaccessible files
-            }
-
-        if (options.RecurseSubdirectories)
-        {
-            var dirOptions = new EnumerationOptions
-            {
-                IgnoreInaccessible = true,
-                RecurseSubdirectories = true,
-                ReturnSpecialDirectories = false,
-            };
-
-            // Order by descending length to process deepest children first
-            var dirs = dirInfo
-                .EnumerateDirectories("*", dirOptions)
-                .OrderByDescending(d => d.FullName.Length)
-                .ToList();
-
-            foreach (var dir in dirs)
-                try
-                {
-                    var fullDir =
-                        dir.FullName.TrimEnd(Path.DirectorySeparatorChar)
-                        + Path.DirectorySeparatorChar;
-                    if (fullDir.StartsWith(DotNetTempPath, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    dir.Delete(false); // Only delete if empty
-                }
-                catch
-                {
-                    // directory may not be empty if files were locked, or access denied
-                }
-        }
-
-        return freed;
     }
 }

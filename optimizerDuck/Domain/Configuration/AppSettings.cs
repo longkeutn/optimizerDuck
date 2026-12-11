@@ -18,7 +18,7 @@ public sealed class AppSettings
         /// <summary>
         ///     The UI language code (e.g., "en-US").
         /// </summary>
-        public string Language { get; set; } = "en-US";
+        public string Language { get; set; } = "vi-VN";
 
         /// <summary>
         ///     The UI theme (e.g., "Dark").

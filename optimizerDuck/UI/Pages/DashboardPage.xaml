@@ -58,6 +58,62 @@
                         Icon="{ui:SymbolIcon ArrowClockwise24}" />
                 </WrapPanel>
             </Grid>
+            <ui:InfoBar
+                Margin="0,12,0,0"
+                IsClosable="False"
+                IsOpen="{Binding ViewModel.HasLegacyBackups, Mode=OneWay}"
+                Message="{ext:Loc Dashboard.QuickOptimize.LegacyBackups}"
+                Severity="Warning" />
+            <Border
+                Margin="0,12,0,0"
+                Padding="16,12"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource CornerRadiusMedium}">
+                <StackPanel>
+                    <ui:TextBlock FontTypography="BodyStrong" Text="{ext:Loc Dashboard.QuickOptimize.Title}" />
+                    <ui:TextBlock
+                        Margin="0,4,0,0"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="{Binding ViewModel.QuickStorageSummary}"
+                        TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <ui:Button
+                            Margin="0,0,8,6"
+                            Appearance="Secondary"
+                            Command="{Binding ViewModel.RunCommand}"
+                            CommandParameter="Storage"
+                            Content="{ext:Loc DiskCleanup.WindowsStorage}"
+                            Icon="{ui:SymbolIcon Storage24}" />
+                        <ui:Button
+                            Margin="0,0,8,6"
+                            Appearance="Secondary"
+                            Command="{Binding ViewModel.RunCommand}"
+                            CommandParameter="StartupApps"
+                            Content="{ext:Loc Dashboard.QuickOptimize.Startup}"
+                            Icon="{ui:SymbolIcon Apps24}" />
+                    </WrapPanel>
+                    <ui:TextBlock
+                        Margin="0,2,0,0"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Text="{ext:Loc Dashboard.QuickOptimize.VietnamSetup}"
+                        TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <ui:Button
+                            Margin="0,0,8,0"
+                            Appearance="Secondary"
+                            Command="{Binding ViewModel.RunCommand}"
+                            CommandParameter="LanguageAndRegion"
+                            Content="{ext:Loc Dashboard.QuickOptimize.LanguageAndRegion}" />
+                        <ui:Button
+                            Appearance="Secondary"
+                            Command="{Binding ViewModel.RunCommand}"
+                            CommandParameter="DateAndTime"
+                            Content="{ext:Loc Dashboard.QuickOptimize.DateAndTime}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <!--  Action Cards  -->

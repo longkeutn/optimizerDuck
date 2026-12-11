@@ -12,6 +12,7 @@ using optimizerDuck.Services.Optimization;
 using optimizerDuck.Services.Revert;
 using optimizerDuck.Services.System;
 using optimizerDuck.Services.System.Primitives;
+using optimizerDuck.Test.Services.Managers;
 using optimizerDuck.Test.TestDoubles;
 using Wpf.Ui;
 
@@ -135,12 +136,8 @@ public class OptimizationServiceTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = new RetryableTestRevertStep { StepId = "restore" }.ToData(),
                         },
                     },
                 };

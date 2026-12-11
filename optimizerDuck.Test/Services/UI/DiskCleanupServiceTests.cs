@@ -11,60 +11,47 @@ public class DiskCleanupServiceTests
     private static DiskCleanupService NewService() => new(NullLogger<DiskCleanupService>.Instance);
 
     [Fact]
-    public async Task CleanAsync_DoesNotDeleteFilesInDotNetDirectory()
+    public async Task ScanAsync_SkipsLinkedDirectoriesAndLinkedRoots()
     {
-        var tempRoot = Path.Combine(Path.GetTempPath(), $"optimizerDuck_Test_{Guid.NewGuid():N}");
-        var dotNetDir = Path.Combine(tempRoot, ".net", "test-package");
-        var normalDir = Path.Combine(tempRoot, "normal-temp");
+        var root = Path.Combine(Path.GetTempPath(), $"optimizerDuck_ScanLink_{Guid.NewGuid():N}");
+        var scanRoot = Path.Combine(root, "scan");
+        var otherRoot = Path.Combine(root, "other");
+        var link = Path.Combine(scanRoot, "linked");
         var cancellationToken = TestContext.Current.CancellationToken;
-
-        Directory.CreateDirectory(dotNetDir);
-        Directory.CreateDirectory(normalDir);
-
-        var normalFile = Path.Combine(normalDir, "temp.txt");
-        var dotNetFile = Path.Combine(dotNetDir, "scratch.txt");
-
-        await File.WriteAllTextAsync(normalFile, "normal temp file", cancellationToken);
-        await File.WriteAllTextAsync(dotNetFile, "active dotnet scratch file", cancellationToken);
+        Directory.CreateDirectory(scanRoot);
+        Directory.CreateDirectory(otherRoot);
 
         try
         {
+            Directory.CreateSymbolicLink(link, otherRoot);
+            await File.WriteAllTextAsync(Path.Combine(scanRoot, "report.txt"), "1234", cancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(otherRoot, "other.txt"), "123456", cancellationToken);
+
             var service = NewService();
-            var item = new CleanupItem
-            {
-                Id = "TempFiles",
-                NameKey = "Temp Files",
-                DescriptionKey = "Temp Description",
-                Path = tempRoot,
-                Icon = SymbolRegular.Document24,
-            };
+            var item = NewScanItem(scanRoot);
+            await service.ScanAsync(item);
 
-            var freed = await service.CleanAsync(item);
+            Assert.Equal(1, item.FileCount);
+            Assert.Equal(4, item.SizeBytes);
 
-            Assert.False(File.Exists(normalFile));
-            // DotNet scratch file MUST NOT be deleted
-            if (
-                dotNetDir.StartsWith(
-                    Path.Combine(Path.GetTempPath(), ".net"),
-                    StringComparison.OrdinalIgnoreCase
-                )
-            )
-            {
-                Assert.True(File.Exists(dotNetFile));
-            }
+            var linkedItem = NewScanItem(link);
+            await service.ScanAsync(linkedItem);
+            Assert.Equal(0, linkedItem.FileCount);
+            Assert.Equal(0, linkedItem.SizeBytes);
         }
         finally
         {
-            if (Directory.Exists(tempRoot))
-            {
-                try
-                {
-                    Directory.Delete(tempRoot, true);
-                }
-                catch { }
-            }
+            Directory.Delete(root, recursive: true);
         }
     }
+
+    private static CleanupItem NewScanItem(string path) =>
+        new()
+        {
+            Id = "TempFiles",
+            Path = path,
+            Icon = SymbolRegular.Document24,
+        };
 
     [Fact]
     public async Task ScanAsync_CalculatesCorrectMetrics()

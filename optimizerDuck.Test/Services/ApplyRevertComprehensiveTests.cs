@@ -12,6 +12,7 @@ using optimizerDuck.Services.Optimization;
 using optimizerDuck.Services.Revert;
 using optimizerDuck.Services.System;
 using optimizerDuck.Services.System.Primitives;
+using optimizerDuck.Test.Services.Managers;
 using optimizerDuck.Test.TestDoubles;
 using Wpf.Ui;
 
@@ -19,6 +20,9 @@ namespace optimizerDuck.Test.Services;
 
 public class ApplyRevertComprehensiveTests
 {
+    private static RetryableTestRevertStep TestRestore(string stepId = "restore", int failures = 0) =>
+        new() { StepId = stepId, RemainingFailures = failures };
+
     #region Apply Success Scenarios
 
     [Fact]
@@ -335,32 +339,20 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 2,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.PowerShell,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 3,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                     },
                 };
@@ -397,7 +389,7 @@ public class ApplyRevertComprehensiveTests
                         "USB power",
                         "Disable USB power saving: two devices changed, one refused",
                         false,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" },
+                        TestRestore("restore"),
                         "a device refused the write"
                     ),
             };
@@ -460,32 +452,20 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "cmd /c \"echo 1\"",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 2,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "cmd /c \"echo 2\"",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 3,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "cmd /c \"echo 3\"",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                     },
                 };
@@ -533,34 +513,22 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         null, // Step 2 failed during apply
                         new()
                         {
                             Index = 3,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         null, // Step 4 failed during apply
                         new()
                         {
                             Index = 5,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0",
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                     },
                 };
@@ -610,22 +578,14 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0", // Success
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 2,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 1", // Fail
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore(failures: 2).ToData(),
                         },
                     },
                 };
@@ -681,22 +641,14 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 1", // Fail
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore(failures: 2).ToData(),
                         },
                         new()
                         {
                             Index = 2,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 1", // Fail
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore(failures: 2).ToData(),
                         },
                     },
                 };
@@ -744,22 +696,14 @@ public class ApplyRevertComprehensiveTests
                         new()
                         {
                             Index = 1,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 0", // Success
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore().ToData(),
                         },
                         new()
                         {
                             Index = 2,
-                            Type = "Shell",
-                            Data = new ShellRevertStep
-                            {
-                                ShellType = ShellType.CMD,
-                                Command = "exit 1", // Fail
-                            }.ToData(),
+                            Type = RetryableTestRevertStep.StepType,
+                            Data = TestRestore(failures: 2).ToData(),
                         },
                     },
                 };
@@ -815,13 +759,13 @@ public class ApplyRevertComprehensiveTests
                         "Step 1",
                         "Step 1",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                     args.context.Changes.Add(
                         "Step 2",
                         "Step 2",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                 },
             };
@@ -866,14 +810,14 @@ public class ApplyRevertComprehensiveTests
                         "Step 1",
                         "Step 1",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                     args.context.Changes.Add("Step 2", "Step 2", false, error: "Step 2 failed");
                     args.context.Changes.Add(
                         "Step 3",
                         "Step 3",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                 },
             };
@@ -921,7 +865,7 @@ public class ApplyRevertComprehensiveTests
                         "Step 1",
                         "Step 1",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                     args.context.Changes.Add("Step 2", "Step 2", false, null, "fail 2", retry: rc =>
                     {
@@ -929,7 +873,7 @@ public class ApplyRevertComprehensiveTests
                             "Step 2 retry",
                             "Step 2 retry",
                             true,
-                            new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                            TestRestore("restore")
                         );
                         return Task.FromResult(OpResult.Success());
                     });
@@ -937,7 +881,7 @@ public class ApplyRevertComprehensiveTests
                         "Step 3",
                         "Step 3",
                         true,
-                        new ShellRevertStep { ShellType = ShellType.CMD, Command = "exit 0" }
+                        TestRestore("restore")
                     );
                 },
             };
@@ -979,16 +923,16 @@ public class ApplyRevertComprehensiveTests
                 Assert.Equal(3, data!.Steps.Length);
 
                 Assert.Equal(
-                    "exit 0",
-                    data.Steps[0]!.Data[nameof(ShellRevertStep.Command)]?.ToString()
+                    "restore",
+                    data.Steps[0]!.Data[nameof(RetryableTestRevertStep.StepId)]?.ToString()
                 );
                 Assert.Equal(
-                    "exit 0",
-                    data.Steps[1]!.Data[nameof(ShellRevertStep.Command)]?.ToString()
+                    "restore",
+                    data.Steps[1]!.Data[nameof(RetryableTestRevertStep.StepId)]?.ToString()
                 );
                 Assert.Equal(
-                    "exit 0",
-                    data.Steps[2]!.Data[nameof(ShellRevertStep.Command)]?.ToString()
+                    "restore",
+                    data.Steps[2]!.Data[nameof(RetryableTestRevertStep.StepId)]?.ToString()
                 );
 
                 var revertResult = await service.RevertAsync(optimization, progress);

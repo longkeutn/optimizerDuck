@@ -9,7 +9,6 @@
     xmlns:local="clr-namespace:optimizerDuck.UI.Pages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    x:Name="ThisPage"
     Title="DiskCleanupPage"
     d:DataContext="{d:DesignInstance local:DiskCleanupPage}"
     d:DesignHeight="1200"
@@ -46,14 +45,14 @@
         <!--  Header  -->
         <StackPanel Style="{StaticResource PageHeaderStyle}">
             <ui:TextBlock Style="{StaticResource PageTitleStyle}" Text="{ext:Loc DiskCleanup.Header.Title}" />
-            <ui:TextBlock Style="{StaticResource PageDescriptionStyle}" Text="{ext:Loc DiskCleanup.Header.Description}" />
+            <ui:TextBlock Style="{StaticResource PageDescriptionStyle}" Text="{ext:Loc DiskCleanup.WindowsStorage.Description}" />
         </StackPanel>
 
         <!--  Loading State  -->
         <controls:LoadingStateOverlay
             Grid.Row="1"
             IsLoading="{Binding ViewModel.IsLoading}"
-            Subtitle="{ext:Loc DiskCleanup.Header.Description}"
+            Subtitle="{ext:Loc DiskCleanup.WindowsStorage.Description}"
             Title="{ext:Loc DiskCleanup.Loading}" />
 
         <!--  Main Content  -->
@@ -71,10 +70,7 @@
                             Margin="0,2,0,0"
                             FontTypography="Caption"
                             Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                            Text="{ext:Loc DiskCleanup.ItemsAndFilesSelected,
-                                           {Binding ViewModel.TotalSelectedSizeFormatted},
-                                           {Binding ViewModel.SelectedCount},
-                                           {Binding ViewModel.TotalSelectedFileCount}}" />
+                            Text="{Binding ViewModel.TotalSizeFormatted}" />
                     </StackPanel>
 
                     <!--  Actions  -->
@@ -82,34 +78,6 @@
                         Grid.Column="2"
                         VerticalAlignment="Center"
                         Orientation="Horizontal">
-                        <!--  Select All / Deselect All  -->
-                        <ui:Button Command="{Binding ViewModel.ToggleSelectAllCommand}" Cursor="Hand">
-                            <ui:Button.Style>
-                                <Style BasedOn="{StaticResource {x:Type ui:Button}}" TargetType="ui:Button">
-                                    <Setter Property="Appearance" Value="Success" />
-                                    <Setter Property="Content" Value="{ext:Loc DiskCleanup.Button.SelectAll}" />
-                                    <Setter Property="Icon">
-                                        <Setter.Value>
-                                            <ui:SymbolIcon FontSize="16" Symbol="Checkmark24" />
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ViewModel.IsAllSelected}" Value="True">
-                                            <Setter Property="Appearance" Value="Danger" />
-                                            <Setter Property="Content" Value="{ext:Loc DiskCleanup.Button.DeselectAll}" />
-                                            <Setter Property="Icon">
-                                                <Setter.Value>
-                                                    <ui:SymbolIcon FontSize="16" Symbol="CheckboxUnchecked24" />
-                                                </Setter.Value>
-                                            </Setter>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ui:Button.Style>
-                        </ui:Button>
-
-                        <Separator Margin="4,0,4,0" />
-
                         <!--  Sort Dropdown  -->
                         <ComboBox
                             Cursor="Hand"
@@ -135,22 +103,12 @@
                             </ComboBoxItem>
                         </ComboBox>
 
-                        <!--  Clean Button  -->
                         <ui:Button
-                            Appearance="Danger"
-                            Command="{Binding ViewModel.CleanSelectedCommand}"
-                            Cursor="Hand"
-                            IsEnabled="{Binding ViewModel.CanClean}">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon
-                                    Margin="0,0,6,0"
-                                    FontSize="16"
-                                    Symbol="Delete24" />
-                                <TextBlock Text="{ext:Loc DiskCleanup.Button.CleanSelected, {Binding ViewModel.TotalSelectedSizeFormatted}}" />
-                            </StackPanel>
-                        </ui:Button>
-
-                        <Separator Margin="8,0,8,0" />
+                            Margin="8,0"
+                            Appearance="Secondary"
+                            Command="{Binding ViewModel.OpenStorageSettingsCommand}"
+                            Content="{ext:Loc DiskCleanup.WindowsStorage}"
+                            Icon="{ui:SymbolIcon Storage24}" />
 
                         <!--  Scan Button  -->
                         <Grid>
@@ -189,32 +147,13 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <!--  Checkbox  -->
-                                <CheckBox
-                                    Grid.Column="0"
-                                    Margin="0,0,12,0"
-                                    VerticalAlignment="Center"
-                                    IsChecked="{Binding IsSelected, Mode=TwoWay}">
-                                    <CheckBox.Style>
-                                        <Style BasedOn="{StaticResource DefaultCheckBoxStyle}" TargetType="CheckBox">
-                                            <Setter Property="IsEnabled" Value="True" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SizeBytes}" Value="0">
-                                                    <Setter Property="IsEnabled" Value="False" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </CheckBox.Style>
-                                </CheckBox>
-
                                 <!--  Icon  -->
                                 <Border
-                                    Grid.Column="1"
+                                    Grid.Column="0"
                                     Width="40"
                                     Height="40"
                                     Margin="0,0,14,0"
@@ -230,7 +169,7 @@
                                 </Border>
 
                                 <!--  Info Section  -->
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <!--  Clickable Name  -->
                                     <ui:HyperlinkButton
                                         Command="{Binding DataContext.ViewModel.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -338,58 +277,22 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!--  Actions: SplitButton + Progress  -->
                                 <Grid
-                                    Grid.Column="3"
+                                    Grid.Column="2"
                                     Margin="12,0,0,0"
                                     VerticalAlignment="Center">
-
-                                    <!--  Scanning indicator  -->
                                     <ui:ProgressRing
                                         Width="20"
                                         Height="20"
                                         IsIndeterminate="True"
                                         Visibility="{Binding IsScanning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
-                                    <!--  Cleaning indicator  -->
-                                    <ui:ProgressRing
-                                        Width="20"
-                                        Height="20"
-                                        IsIndeterminate="True"
-                                        Visibility="{Binding IsCleaning, Converter={StaticResource BooleanToVisibilityConverter}}" />
-
-                                    <ui:SplitButton
-                                        Command="{Binding DataContext.ViewModel.CleanItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    <ui:Button
+                                        Appearance="Secondary"
+                                        Command="{Binding DataContext.ViewModel.RefreshItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}"
-                                        Cursor="Hand"
-                                        IsEnabled="{Binding IsScanned}"
-                                        Visibility="{Binding ShowActions, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon
-                                                Margin="0,0,4,0"
-                                                FontSize="20"
-                                                Symbol="Delete24" />
-                                            <TextBlock VerticalAlignment="Center" Text="{ext:Loc DiskCleanup.Button.Clean}" />
-                                        </StackPanel>
-
-                                        <ui:SplitButton.Flyout>
-                                            <ContextMenu>
-                                                <MenuItem
-                                                    Command="{Binding DataContext.ViewModel.RefreshItemCommand, Source={x:Reference ThisPage}}"
-                                                    CommandParameter="{Binding}"
-                                                    Cursor="Hand"
-                                                    Header="{ext:Loc StartupManager.Menu.Refresh}"
-                                                    Icon="{ui:SymbolIcon ArrowClockwise24}" />
-                                                <MenuItem
-                                                    Command="{Binding DataContext.ViewModel.OpenFolderCommand, Source={x:Reference ThisPage}}"
-                                                    CommandParameter="{Binding}"
-                                                    Cursor="Hand"
-                                                    Header="{ext:Loc Common.OpenFolder}"
-                                                    Icon="{ui:SymbolIcon OpenFolder24}"
-                                                    IsEnabled="{Binding CanOpenFolder}" />
-                                            </ContextMenu>
-                                        </ui:SplitButton.Flyout>
-                                    </ui:SplitButton>
+                                        Content="{ext:Loc StartupManager.Menu.Refresh}"
+                                        Icon="{ui:SymbolIcon ArrowClockwise24}"
+                                        Visibility="{Binding IsScanning, Converter={StaticResource InverseBooleanToVisibilityConverter}}" />
                                 </Grid>
                             </Grid>
                         </Border>

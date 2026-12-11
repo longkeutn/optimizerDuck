@@ -66,6 +66,42 @@ public class RevertManagerTests
     }
 
     [Fact]
+    public async Task GetRevertDataAsync_RejectsLegacyBackupAndProtectedBackupForDifferentItem()
+    {
+        var id = Guid.NewGuid();
+        var legacyPath = Path.Combine(Shared.LegacyRevertDirectory, $"{id}.json");
+        var protectedPath = Path.Combine(Shared.RevertDirectory, $"{id}.json");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(Shared.LegacyRevertDirectory);
+        Directory.CreateDirectory(Shared.RevertDirectory);
+
+        try
+        {
+            var payload = new RevertData { OptimizationId = id };
+            await File.WriteAllTextAsync(
+                legacyPath,
+                JsonSerializer.Serialize(payload, AppJsonContext.Default.RevertData),
+                cancellationToken
+            );
+            Assert.Null(await RevertManager.GetRevertDataAsync(id));
+            Assert.True(File.Exists(legacyPath));
+
+            payload.OptimizationId = Guid.NewGuid();
+            await File.WriteAllTextAsync(
+                protectedPath,
+                JsonSerializer.Serialize(payload, AppJsonContext.Default.RevertData),
+                cancellationToken
+            );
+            Assert.Null(await RevertManager.GetRevertDataAsync(id));
+        }
+        finally
+        {
+            File.Delete(protectedPath);
+            File.Delete(legacyPath);
+        }
+    }
+
+    [Fact]
     public async Task IsAppliedAsync_WithInvalidJson_CountsAsApplied()
     {
         // A file that exists but cannot be parsed still counts as applied: treating it as
@@ -141,21 +177,17 @@ public class RevertManagerTests
                 new()
                 {
                     Index = 1,
-                    Type = "Shell",
-                    Data = new ShellRevertStep
-                    {
-                        ShellType = ShellType.CMD,
-                        Command = "exit 0",
-                    }.ToData(),
+                    Type = RetryableTestRevertStep.StepType,
+                    Data = new RetryableTestRevertStep { StepId = Guid.NewGuid().ToString("N") }.ToData(),
                 },
                 new()
                 {
                     Index = 2,
-                    Type = "Shell",
-                    Data = new ShellRevertStep
+                    Type = RetryableTestRevertStep.StepType,
+                    Data = new RetryableTestRevertStep
                     {
-                        ShellType = ShellType.CMD,
-                        Command = "exit 1",
+                        StepId = Guid.NewGuid().ToString("N"),
+                        RemainingFailures = 1,
                     }.ToData(),
                 },
             },
@@ -196,7 +228,7 @@ public class RevertManagerTests
     }
 
     [Fact]
-    public async Task RevertAsync_WithAllStepFailures_LeavesFileForAnotherAttempt()
+    public async Task RevertAsync_PersistedShellStep_IsRejectedAndRetained()
     {
         var id = Guid.NewGuid();
         var path = Path.Combine(Shared.RevertDirectory, id + ".json");
@@ -217,7 +249,7 @@ public class RevertManagerTests
                     Data = new ShellRevertStep
                     {
                         ShellType = ShellType.CMD,
-                        Command = "exit 1",
+                        Command = "exit 0",
                     }.ToData(),
                 },
             },
@@ -270,12 +302,8 @@ public class RevertManagerTests
                 new()
                 {
                     Index = 1,
-                    Type = "Shell",
-                    Data = new ShellRevertStep
-                    {
-                        ShellType = ShellType.CMD,
-                        Command = "exit 0",
-                    }.ToData(),
+                    Type = RetryableTestRevertStep.StepType,
+                    Data = new RetryableTestRevertStep { StepId = Guid.NewGuid().ToString("N") }.ToData(),
                 },
                 new()
                 {
@@ -535,7 +563,7 @@ public class RevertManagerTests
     }
 
     [Fact]
-    public void BuildStepRegistry_DoesNotThrowOnCorruptedStepOrTypesWithoutDefaultConstructor()
+    public void BuildStepRegistry_RegistersTypedRevertsAndExcludesPersistedShellSteps()
     {
         var buildMethod = typeof(RevertManager).GetMethod(
             "BuildStepRegistry",
@@ -549,7 +577,7 @@ public class RevertManagerTests
         Assert.True(registry.ContainsKey("Registry"));
         Assert.True(registry.ContainsKey("Service"));
         Assert.True(registry.ContainsKey("ScheduledTask"));
-        Assert.True(registry.ContainsKey("Shell"));
+        Assert.DoesNotContain("Shell", registry.Keys);
     }
 }
 
@@ -1022,12 +1050,12 @@ public class RevertIntegrityTests
                             new()
                             {
                                 Index = 2,
-                                Type = "Shell",
-                                Data = new JsonObject
+                                Type = RetryableTestRevertStep.StepType,
+                                Data = new RetryableTestRevertStep
                                 {
-                                    ["ShellType"] = "CMD",
-                                    ["Command"] = "exit 0",
-                                },
+                                    StepId = "restore",
+                                    RemainingFailures = 0,
+                                }.ToData(),
                             },
                         },
                     },
@@ -1119,22 +1147,22 @@ public class RevertIntegrityTests
                             new()
                             {
                                 Index = 1,
-                                Type = "Shell",
-                                Data = new JsonObject
+                                Type = RetryableTestRevertStep.StepType,
+                                Data = new RetryableTestRevertStep
                                 {
-                                    ["ShellType"] = "CMD",
-                                    ["Command"] = "exit 0",
-                                },
+                                    StepId = "restore",
+                                    RemainingFailures = 0,
+                                }.ToData(),
                             },
                             new()
                             {
                                 Index = 2,
-                                Type = "Shell",
-                                Data = new JsonObject
+                                Type = RetryableTestRevertStep.StepType,
+                                Data = new RetryableTestRevertStep
                                 {
-                                    ["ShellType"] = "CMD",
-                                    ["Command"] = "exit 1",
-                                },
+                                    StepId = "restore",
+                                    RemainingFailures = 1,
+                                }.ToData(),
                             },
                         },
                     },
